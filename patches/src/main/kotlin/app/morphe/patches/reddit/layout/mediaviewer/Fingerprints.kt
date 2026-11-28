@@ -19,6 +19,13 @@ import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 
+internal object MediaViewerOnResumeFingerprint : Fingerprint(
+    definingClass = "Lcom/reddit/fullbleedplayer/common/FbpActivity;",
+    name = "onResume",
+    returnType = "V",
+    parameters = emptyList()
+)
+
 /**
  * Composable of the media viewer (full bleed player) caption, user info and action bar.
  */
@@ -44,6 +51,27 @@ internal object FullBleedChromeStateToStringFingerprint : Fingerprint(
             definingClass = "this",
             type = "Z",
             location = MatchAfterWithin(3)
+        )
+    )
+)
+
+/**
+ * A media tap copies the chrome state with its visibility inverted.
+ */
+internal object ToggleMediaViewerOverlayFingerprint : Fingerprint(
+    name = "invoke",
+    returnType = "Ljava/lang/Object;",
+    filters = listOf(
+        fieldAccess(
+            { FullBleedChromeStateToStringFingerprint.instructionMatches.last().fieldReference },
+            opcode = Opcode.IGET_BOOLEAN
+        ),
+        literal(1, listOf(Opcode.XOR_INT_LIT8), location = MatchAfterImmediately()),
+        methodCall(
+            definingClass = { FullBleedChromeStateToStringFingerprint.originalClassDef.type },
+            returnType = "L",
+            opcodes = listOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE),
+            location = MatchAfterWithin(20)
         )
     )
 )
