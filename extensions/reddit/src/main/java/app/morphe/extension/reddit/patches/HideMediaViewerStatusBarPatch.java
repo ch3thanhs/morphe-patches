@@ -29,7 +29,7 @@ public final class HideMediaViewerStatusBarPatch {
     }
 
     public static void onViewerResumed(Activity activity) {
-        if (!Settings.HIDE_MEDIA_VIEWER_STATUS_BAR.get() || viewer.get() == activity
+        if (!Settings.HIDE_MEDIA_VIEWER_STATUS_BAR.get() || ImmersiveModePatch.isEnabled() || viewer.get() == activity
                 || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             return;
         }
@@ -67,7 +67,7 @@ public final class HideMediaViewerStatusBarPatch {
     }
 
     public static void onOverlayToggled(boolean visible) {
-        if (!Settings.HIDE_MEDIA_VIEWER_STATUS_BAR.get()) {
+        if (!Settings.HIDE_MEDIA_VIEWER_STATUS_BAR.get() || ImmersiveModePatch.isEnabled()) {
             return;
         }
 

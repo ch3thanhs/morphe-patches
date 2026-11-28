@@ -36,6 +36,7 @@ import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
 
+import app.morphe.extension.reddit.patches.ImmersiveModePatch;
 import app.morphe.extension.reddit.settings.preference.RedditPreferenceFragment;
 import app.morphe.extension.reddit.settings.preference.RedditSettingsStyle;
 import app.morphe.extension.reddit.ui.MorpheSettingsIconVectorDrawable;
@@ -440,7 +441,7 @@ public class RedditActivityHook {
                     ? RedditSettingsStyle.getBackgroundColor()
                     : ThemeUtils.getAppBackgroundColor();
 
-            // Ensure the dialog window fills the screen and shows the status bar.
+            // Give the full-screen dialog its own system bar appearance.
             Dialog dialog = getDialog();
             if (dialog != null) {
                 Window window = dialog.getWindow();
@@ -452,6 +453,7 @@ public class RedditActivityHook {
                     window.getDecorView().setSystemUiVisibility(Utils.isDarkModeEnabled()
                             ? 0
                             : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                    ImmersiveModePatch.hideStatusBar(window);
                 }
             }
 
