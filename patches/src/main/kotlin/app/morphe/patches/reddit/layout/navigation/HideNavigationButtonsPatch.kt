@@ -543,6 +543,20 @@ val hideNavigationButtonsPatch = patch(
 
         // endregion
 
+        // Custom feed start pages and shortcuts open in the current MainActivity.
+        mutableClassDefBy(DEEP_LINK_ACTIVITY_CLASS).apply {
+            addMethod(
+                name = "startActivity",
+                accessFlags = listOf(AccessFlags.PUBLIC),
+                parameters = listOf("Landroid/content/Intent;"),
+                smali = """
+                    invoke-static { p0, p1 }, $EXTENSION_SHORTCUTS_CLASS->onDeepLinkStartActivity(Landroid/app/Activity;Landroid/content/Intent;)V
+                    invoke-super { p0, p1 }, $superclass->startActivity(Landroid/content/Intent;)V
+                    return-void
+                """
+            )
+        }
+
         // region Shortcut buttons
 
         // Uses the Search tab click hook.
@@ -651,20 +665,6 @@ val hideNavigationButtonsPatch = patch(
 
             // The Custom feed button offers the custom feeds the app loaded.
             CustomFeedShortcutIncludedFingerprint.method.returnEarly(true)
-
-            // Shortcut links open in the current MainActivity instead of a new one.
-            mutableClassDefBy(DEEP_LINK_ACTIVITY_CLASS).apply {
-                addMethod(
-                    name = "startActivity",
-                    accessFlags = listOf(AccessFlags.PUBLIC),
-                    parameters = listOf("Landroid/content/Intent;"),
-                    smali = """
-                        invoke-static { p0, p1 }, $EXTENSION_SHORTCUTS_CLASS->onDeepLinkStartActivity(Landroid/app/Activity;Landroid/content/Intent;)V
-                        invoke-super { p0, p1 }, $superclass->startActivity(Landroid/content/Intent;)V
-                        return-void
-                    """
-                )
-            }
 
             // Select the shortcut buttons while their page is shown.
             ScreenAttachFingerprint.method.addInstruction(

@@ -60,6 +60,8 @@ public final class CustomFeedShortcut {
     }
 
     private static final int MAX_KNOWN_FEEDS = 50;
+    // Versions without navigation shortcuts can still offer the list Reddit just loaded.
+    private static List<FeedEntry> sessionFeeds = new ArrayList<>();
     private static final char ENTRY_SEPARATOR = '\n';
     private static final char NAME_SEPARATOR = '\t';
 
@@ -107,8 +109,15 @@ public final class CustomFeedShortcut {
                 return;
             }
             List<FeedEntry> entries = getEntries(feeds);
+            if (ChangeStartPagePatch.isPatchIncluded() && !Settings.CHANGE_START_PAGE.isSetToDefault()) {
+                updateStartFeedAvailability(entries);
+            }
             if (isShortcutIncluded()) {
                 addKnownFeeds(entries);
+            } else if (ChangeStartPagePatch.isPatchIncluded()) {
+                synchronized (CustomFeedShortcut.class) {
+                    sessionFeeds = entries;
+                }
             }
             if (CustomFeedsSidebarRowPatch.isSectionEnabled()) {
                 // Replaced, so feeds the user removed are no longer shown.
@@ -116,6 +125,25 @@ public final class CustomFeedShortcut {
             }
         } catch (Exception ex) {
             Logger.printException(() -> "rememberAllFeeds failure", ex);
+        }
+    }
+
+    /**
+     * Only the complete list can tell us a previously listed feed disappeared. A pasted link
+     * can point to a public feed the user never followed, so absence alone is not enough.
+     */
+    private static void updateStartFeedAvailability(List<FeedEntry> entries) {
+        String path = normalizePath(Settings.CHANGE_START_PAGE.get());
+        if (path == null) {
+            return;
+        }
+        if (entries.stream().anyMatch(feed -> path.equalsIgnoreCase(feed.path))) {
+            if (!Settings.UNAVAILABLE_START_FEED.isSetToDefault()) {
+                Settings.UNAVAILABLE_START_FEED.resetToDefault();
+            }
+        } else if (!path.equalsIgnoreCase(Settings.UNAVAILABLE_START_FEED.get())
+                && getKnownFeeds().stream().anyMatch(feed -> path.equalsIgnoreCase(feed.path))) {
+            Settings.UNAVAILABLE_START_FEED.save(path);
         }
     }
 
@@ -147,7 +175,8 @@ public final class CustomFeedShortcut {
      * @return Custom feeds the app loaded, most recently loaded first.
      */
     public static synchronized List<FeedEntry> getKnownFeeds() {
-        return readFeeds(Settings.NAVIGATION_BAR_CUSTOM_FEEDS_KNOWN);
+        return isShortcutIncluded() ? readFeeds(Settings.NAVIGATION_BAR_CUSTOM_FEEDS_KNOWN)
+                : new ArrayList<>(sessionFeeds);
     }
 
     /**
@@ -158,6 +187,10 @@ public final class CustomFeedShortcut {
     }
 
     public static synchronized void forgetFeed(String path) {
+        if (!isShortcutIncluded()) {
+            sessionFeeds.removeIf(entry -> entry.path.equalsIgnoreCase(path));
+            return;
+        }
         List<FeedEntry> feeds = getKnownFeeds();
         feeds.removeIf(entry -> entry.path.equalsIgnoreCase(path));
         saveFeeds(Settings.NAVIGATION_BAR_CUSTOM_FEEDS_KNOWN, feeds);

@@ -389,22 +389,59 @@ public final class NavigationShortcuts {
             link = shortcut.link;
         }
 
-        Activity activity = RedditActivityHook.getFrontActivity();
-        if (link == null || activity == null) {
+        if (link == null) {
             Logger.printDebug(() -> "Cannot open shortcut: " + shortcut.id);
             return true;
         }
 
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(link));
-            intent.setPackage(activity.getPackageName());
-            intent.putExtra(EXTRA_SHORTCUT_LINK, true);
-            activity.startActivity(intent);
-            NavigationShortcutHighlight.expectPage(shortcut.labelId, shortcut.opensTab, shortcut.screenClasses);
+            if (openLink(link)) {
+                NavigationShortcutHighlight.expectPage(shortcut.labelId, shortcut.opensTab, shortcut.screenClasses);
+            }
         } catch (Exception ex) {
             // Handled here, otherwise the app would open the tab the shortcuts use.
             Logger.printException(() -> "Failed to open shortcut: " + shortcut.id, ex);
         }
+        return true;
+    }
+
+    static void openStartFeed(Object model) {
+        Shortcut shortcut = modelToShortcut.get(model);
+        Activity activity = RedditActivityHook.getFrontActivity();
+        if (shortcut == null || !(activity instanceof ChangeStartPagePatch.FeedShortcutHost host)) {
+            return;
+        }
+        String path = CustomFeedShortcut.getChosenPath();
+        if (path == null) {
+            return;
+        }
+        Intent feed = ChangeStartPagePatch.createFeedIntent(activity, path);
+        if (feed == null) {
+            return;
+        }
+
+        // As with Saved, the screen can attach before the handler returns.
+        NavigationShortcutHighlight.expectPage(shortcut.labelId, shortcut.opensTab, shortcut.screenClasses);
+        boolean opened = false;
+        try {
+            opened = host.patch_openFeedShortcut(feed);
+        } finally {
+            if (!opened) {
+                NavigationShortcutHighlight.expectPage(shortcut.labelId, false, new String[0]);
+            }
+        }
+    }
+
+    private static boolean openLink(String link) {
+        Activity activity = RedditActivityHook.getFrontActivity();
+        if (activity == null) {
+            Logger.printDebug(() -> "Cannot open navigation link, no activity");
+            return false;
+        }
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(link));
+        intent.setPackage(activity.getPackageName());
+        intent.putExtra(EXTRA_SHORTCUT_LINK, true);
+        activity.startActivity(intent);
         return true;
     }
 
